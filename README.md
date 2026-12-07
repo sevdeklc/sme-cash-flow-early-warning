@@ -2,6 +2,8 @@
 
 Small businesses often run short of cash in the middle of the month even when they are profitable. Payroll, rent and loan installments cluster at the start of the month, while sales revenue arrives day by day. This project takes one algorithm from a paper sketch to a working automation: it scans a business's next 30 days one day at a time and finds the day the account goes negative, **before** it happens.
 
+![Cash shortfall early warning flowchart](01-algorithm/cash-shortfall-early-warning.png)
+
 > All businesses and data in this repository are fictional (synthetically generated). They do not belong to any real business, person or account.
 
 ## Repository structure
