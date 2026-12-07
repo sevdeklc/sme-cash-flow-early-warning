@@ -1,0 +1,26 @@
+business_id,business_name,sector,city,overdraft_limit,balance_2026_11_30
+1,Köşe Kahve,Cafe,İstanbul,50000,124000.00
+2,Ekmek Teknesi Fırını,Bakery,Ankara,150000,13800.00
+3,Kalem Kırtasiye,Stationery,İzmir,50000,29500.00
+4,Usta Oto Servis,Auto repair,Bursa,150000,319500.00
+5,Makas Kuaför,Hair salon,İstanbul,75000,120000.00
+6,Ada Matbaa,Printing,İstanbul,100000,329900.00
+7,İplik Tekstil Atölyesi,Textile,Denizli,200000,418700.00
+8,Bereket Lokanta,Restaurant,Konya,200000,281500.00
+9,Yeşil Manav,Greengrocer,Antalya,75000,19800.00
+10,Pati Veteriner,Veterinary clinic,İzmir,100000,150000.00
+11,Mavi Optik,Optician,Eskişehir,50000,51900.00
+12,Demir Hırdavat,Hardware,Kayseri,150000,181100.00
+13,Lezzet Pastanesi,Patisserie,Gaziantep,150000,193300.00
+14,Kare Mimarlık,Architecture,Ankara,150000,113700.00
+15,Işık Elektrik,Electrical contracting,Kocaeli,200000,15500.00
+16,Toprak Çiçekçilik,Florist,İstanbul,75000,98100.00
+17,Rota Turizm,Travel agency,Muğla,150000,146000.00
+18,Fit Spor Salonu,Gym,İzmir,150000,20300.00
+19,Nokta Bilgisayar,Computer retail,Samsun,150000,153100.00
+20,Kum Saati Tamir,Watch repair,Bursa,25000,16100.00
+21,Defne Butik,Clothing retail,Adana,150000,119000.00
+22,Çınar Mobilya,Furniture,Kayseri,200000,253800.00
+23,Simge Reklam,Advertising,İstanbul,150000,237500.00
+24,Atlas Lojistik,Logistics,Mersin,150000,490800.00
+25,Ege Zeytinyağı,Food production,Aydın,200000,311700.00
