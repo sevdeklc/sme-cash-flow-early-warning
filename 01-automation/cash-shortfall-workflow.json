@@ -1,0 +1,243 @@
+{
+  "name": "SME cash shortfall early warning",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ad30cace-3798-42d9-8d52-64e2cea79d76",
+      "name": "Daily 08:30"
+    },
+    {
+      "parameters": {
+        "url": "https://raw.githubusercontent.com/sevdeklc/sme-cash-flow-early-warning/main/data/scheduled_transactions.csv",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "csv"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "441d3b00-9461-4b58-9d11-c4a20370518a",
+      "name": "Fetch scheduled transactions"
+    },
+    {
+      "parameters": {
+        "jsCode": "// --- Köşe Kahve (data/businesses.csv) ---\nconst BUSINESS_ID = \"1\";\nconst BUSINESS_NAME = \"Köşe Kahve\";\nconst TODAY = \"2026-11-30\";          // last day in the dataset (in production: today's date)\nlet balance = 124000;                // balance on 2026-11-30\nconst overdraftLimit = 50000;\n// From the last cell of the Python notebook: POS forecast per weekday\nconst posForecast = [10144, 9297, 10341, 9163, 9560, 13656, 14541];  // Mon ... Sun\n\n// --- Parse the CSV text and keep only this business's scheduled transactions ---\nconst lines = $input.first().json.csv.trim().split(\"\\n\").slice(1);\nconst scheduled = [];\nfor (const line of lines) {\n  const [scheduledId, businessId, date, description, amount, type] = line.split(\",\");\n  if (businessId === BUSINESS_ID) scheduled.push({ date, description, amount: Number(amount) });\n}\n\n// --- Scan the next 30 days, one day at a time ---\nlet minBalance = balance, minBalanceDate = null, firstNegativeDate = null;\nconst start = new Date(TODAY + \"T00:00:00Z\");\n\nfor (let i = 1; i <= 30; i++) {\n  const day = new Date(start.getTime() + i * 86400000);\n  const dayStr = day.toISOString().slice(0, 10);\n  const weekday = (day.getUTCDay() + 6) % 7;          // Monday = 0\n\n  balance += posForecast[weekday];\n  for (const s of scheduled) {\n    if (s.date === dayStr) balance += s.amount;\n  }\n  if (balance < minBalance) { minBalance = balance; minBalanceDate = dayStr; }\n  if (balance < 0 && firstNegativeDate === null) firstNegativeDate = dayStr;\n}\n\nlet status = \"ok\";\nif (minBalance < -overdraftLimit) status = \"critical\";\nelse if (minBalance < 0) status = \"warning\";\n\nreturn [{\n  json: {\n    business: BUSINESS_NAME,\n    status,\n    minBalance: Math.round(minBalance),\n    minBalanceDate,\n    firstNegativeDate,\n    overdraftLimit,\n    overdraftUsagePct: minBalance < 0 ? Math.round(-minBalance / overdraftLimit * 100) : 0,\n    monthEndBalance: Math.round(balance),\n  },\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "1c883348-b86c-4473-8445-4ef3261dd182",
+      "name": "30-day projection"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "critical",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "bf0d960f-6236-4a67-9a57-84892d85d100"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Critical"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "aa6a7fb7-74ae-4bc8-b50b-d19359ec6451",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "warning",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Warning"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        0
+      ],
+      "id": "2d10398b-5996-4e82-89a4-4ac7d5432fe8",
+      "name": "Route by status"
+    },
+    {
+      "parameters": {
+        "fromEmail": "example@example.com",
+        "toEmail": "example@example.com",
+        "subject": "=⚠️ {{ $json.business }}: account goes into overdraft on {{ $json.firstNegativeDate }}",
+        "emailFormat": "text",
+        "text": "=The 30-day cash forecast goes negative but stays within the overdraft limit.\n\nFirst negative day: {{ $json.firstNegativeDate }}\nMinimum balance: {{ $json.minBalance }} TRY on {{ $json.minBalanceDate }} ({{ $json.overdraftUsagePct }}% of the overdraft limit)\nForecast month-end balance: {{ $json.monthEndBalance }} TRY",
+        "options": {
+          "appendAttribution": true
+        }
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        896,
+        96
+      ],
+      "id": "1522635a-4639-41fb-b6a1-7927ed81058c",
+      "name": "Send warning",
+      "webhookId": "ac7ddbb5-a8f2-48c9-be92-d06dcc3ad208",
+      "credentials": {
+        "smtp": {
+          "id": "skCNHoPwBWthnzeb",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "example@example.com",
+        "toEmail": "example@example.com",
+        "subject": "=🚨 {{ $json.business }}: payments may not be covered on {{ $json.minBalanceDate }}",
+        "emailFormat": "text",
+        "text": "=The 30-day cash forecast drops below the overdraft limit.\n\nMinimum balance: {{ $json.minBalance }} TRY on {{ $json.minBalanceDate }}\nOverdraft limit: {{ $json.overdraftLimit }} TRY\nFirst negative day: {{ $json.firstNegativeDate }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        896,
+        -96
+      ],
+      "id": "e30b1498-7b2f-44bb-ba4c-19ac4cde9a3c",
+      "name": "Send critical alert",
+      "webhookId": "aa7c5012-a7e7-4acb-a255-9e75a6285f25",
+      "credentials": {
+        "smtp": {
+          "id": "skCNHoPwBWthnzeb",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily 08:30": {
+      "main": [
+        [
+          {
+            "node": "Fetch scheduled transactions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch scheduled transactions": {
+      "main": [
+        [
+          {
+            "node": "30-day projection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "30-day projection": {
+      "main": [
+        [
+          {
+            "node": "Route by status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by status": {
+      "main": [
+        [
+          {
+            "node": "Send critical alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send warning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "cdb9c460-b07d-4018-ac5e-8aaaa1325e6a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "25a258941af5bd9b68361e3a4dda69b2b2841a2fdc8a657cc89426b221a63b9b"
+  },
+  "nodeGroups": [],
+  "id": "NM0BT5o0oOoXVFrx",
+  "tags": []
+}
